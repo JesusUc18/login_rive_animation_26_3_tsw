@@ -341,7 +341,7 @@ class _PosTile extends StatelessWidget {
                         Text(
                           'Quedan $left',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: left < Product.lowStockLimit
+                            color: left <= Product.lowStockLimit
                                 ? AppTheme.warning(context)
                                 : scheme.onSurfaceVariant,
                           ),

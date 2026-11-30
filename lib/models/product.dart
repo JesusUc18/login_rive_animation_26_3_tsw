@@ -20,10 +20,10 @@ class Product {
   final bool active;
   final String? imageUrl;
 
-  // Umbral para mostrar el indicador "Poco stock"
-  static const int lowStockLimit = 50;
+  // Con 5 unidades o menos se marca "Poco stock"
+  static const int lowStockLimit = 5;
 
-  bool get isLowStock => stock < lowStockLimit;
+  bool get isLowStock => stock <= lowStockLimit;
 
   bool get isOutOfStock => stock <= 0;
 

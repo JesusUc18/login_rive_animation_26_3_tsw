@@ -192,7 +192,7 @@ class DashboardScreen extends StatelessWidget {
                         value: '${alerts.length}',
                         caption: store.outOfStockCount > 0
                             ? '${store.outOfStockCount} agotados'
-                            : 'menos de ${Product.lowStockLimit} u.',
+                            : '${Product.lowStockLimit} u. o menos',
                         accent: alerts.isEmpty
                             ? AppTheme.success(context)
                             : AppTheme.warning(context),

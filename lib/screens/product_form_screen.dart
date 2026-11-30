@@ -323,7 +323,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 4),
                   child: Text(
-                    'Con menos de ${Product.lowStockLimit} unidades se marca como "Poco stock".',
+                    'Con ${Product.lowStockLimit} unidades o menos se marca como "Poco stock".',
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),

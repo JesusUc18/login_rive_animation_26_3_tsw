@@ -13,7 +13,7 @@ void main() {
   });
 
   test(
-    'Product.fromJson lee la categoría anidada y detecta poco stock',
+    'Product.fromJson lee la categoría anidada y poco stock es 5 o menos',
     () {
       final p = Product.fromJson({
         'productId': 7,
@@ -26,7 +26,9 @@ void main() {
         'category': {'categoryId': 5, 'category': 'Lácteos', 'active': true},
       });
       expect(p.categoryName, 'Lácteos');
-      expect(p.isLowStock, isTrue);
+      expect(p.isLowStock, isFalse); // 30 unidades ya no es poco stock
+      expect(p.copyWith(stock: 5).isLowStock, isTrue);
+      expect(p.copyWith(stock: 6).isLowStock, isFalse);
       expect(p.toJson()['imageUrl'], 'https://x.supabase.co/a.png');
     },
   );

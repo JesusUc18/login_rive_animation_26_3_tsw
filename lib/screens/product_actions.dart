@@ -255,7 +255,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               children: [
                 Row(
                   children: [
-                    IconButton.filledTonal(
+                    IconButton.filled(
                       tooltip: 'Quitar una unidad',
                       onPressed: _stock > 0 ? () => _change(-1) : null,
                       icon: const Icon(Icons.remove_rounded),
@@ -278,7 +278,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                         ],
                       ),
                     ),
-                    IconButton.filledTonal(
+                    IconButton.filled(
                       tooltip: 'Agregar una unidad',
                       onPressed: () => _change(1),
                       icon: const Icon(Icons.add_rounded),
@@ -359,7 +359,7 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: FilledButton.tonalIcon(
+                child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                   ),

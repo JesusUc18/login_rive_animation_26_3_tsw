@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:login_rive_animation_26_3_tsw/theme/app_theme.dart';
 import 'package:login_rive_animation_26_3_tsw/screens/login_screen.dart';
 import 'package:login_rive_animation_26_3_tsw/services/auth_service.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/theme_controller.dart';
@@ -42,7 +42,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = AuthService.currentUser;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -65,44 +65,90 @@ class SettingsScreen extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  Container(
-                    height: 56,
-                    color: scheme.primary,
-                    alignment: Alignment.center,
-                    child: Text(
-                      'GAFETE',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: scheme.onPrimary,
-                        letterSpacing: 4,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                    child: Column(
+                  // Encabezado del gafete: degradado azul, cinta y ranura
+                  SizedBox(
+                    height: 168,
+                    child: Stack(
+                      alignment: Alignment.topCenter,
                       children: [
-                        CircleAvatar(
-                          radius: 44,
-                          backgroundColor: scheme.primaryContainer,
-                          foregroundImage: photoUrl != null
-                              ? NetworkImage(photoUrl)
-                              : null,
-                          child: Text(
-                            email.isNotEmpty ? email[0].toUpperCase() : '?',
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w800,
+                        Container(
+                          height: 118,
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.heroGradient(context),
+                          ),
+                        ),
+                        // Cinta del gafete (color bufanda)
+                        Container(
+                          width: 64,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.accentGradient(context),
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(10),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        // Ranura
+                        Positioned(
+                          top: 32,
+                          child: Container(
+                            width: 46,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 50,
+                          child: Text(
+                            'GAFETE',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: Colors.white,
+                              letterSpacing: 6,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        // Foto con borde blanco, montada sobre el degradado
+                        Positioned(
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: theme.cardTheme.color,
+                              shape: BoxShape.circle,
+                            ),
+                            child: CircleAvatar(
+                              radius: 44,
+                              backgroundColor: scheme.primaryContainer,
+                              foregroundImage: photoUrl != null
+                                  ? NetworkImage(photoUrl)
+                                  : null,
+                              child: Text(
+                                email.isNotEmpty ? email[0].toUpperCase() : '?',
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+                    child: Column(
+                      children: [
                         if (name != null && name.isNotEmpty)
                           Text(
                             name,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         Text(
@@ -110,6 +156,24 @@ class SettingsScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'Encargado(a) de tienda',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onSecondaryContainer,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ],

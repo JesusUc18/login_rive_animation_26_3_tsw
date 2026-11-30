@@ -32,6 +32,15 @@ class AuthService {
     }
   }
 
+  // Usuario con sesión iniciada (null si no hay sesión o Firebase no está listo)
+  static User? get currentUser {
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
   // Cierra la sesión en Firebase y en Google (para volver a elegir cuenta)
   static Future<void> signOut() async {
     await FirebaseAuth.instance.signOut();

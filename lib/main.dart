@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -12,8 +13,11 @@ Future<void> main() async {
   // Encender el puente nativo antes de usar Firebase
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inicializar Firebase usando las credenciales de firebase_options.dart
-  await Firebase.initializeApp(options: firebaseOptions);
+  // En Android el plugin de Google Services ya crea la app [DEFAULT] con
+  // google-services.json; si le pasamos otras opciones lanza "duplicate-app".
+  // En las demás plataformas usamos las credenciales de firebase_options.dart.
+  final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  await Firebase.initializeApp(options: isAndroid ? null : firebaseOptions);
 
   runApp(const MainApp());
 }

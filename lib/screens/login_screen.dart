@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:login_rive_animation_26_3_tsw/screens/products_screen.dart';
 import 'package:login_rive_animation_26_3_tsw/screens/signup_screen.dart';
+import 'package:login_rive_animation_26_3_tsw/services/auth_service.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/app_theme.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/theme_controller.dart';
 import 'package:login_rive_animation_26_3_tsw/widgets/forgot_password_dialog.dart';
@@ -105,6 +106,48 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() => _isLoading = false);
       _showGlobalError();
+    }
+  }
+
+  Future<void> _onGoogleLogin() async {
+    if (_isLoading) return;
+    FocusScope.of(context).unfocus();
+    _typingDebounce?.cancel();
+    _isChecking?.change(false);
+    _isHandsUp?.change(false);
+
+    setState(() => _isLoading = true);
+    try {
+      final credential = await AuthService.signInWithGoogle();
+      if (!mounted) return;
+      // El usuario cerró el selector de cuentas
+      if (credential == null) {
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      _trigSuccess?.fire();
+      await Future.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ProductsScreen()),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _trigFail?.fire();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'No se pudo iniciar sesión con Google. Inténtalo de nuevo.',
+            ),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
     }
   }
 
@@ -291,6 +334,45 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           )
                         : const Text('Iniciar sesión'),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'o',
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: _isLoading ? null : _onGoogleLogin,
+                    icon: Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Text(
+                        'G',
+                        style: TextStyle(
+                          color: Color(0xFF4285F4),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    label: const Text('Continuar con Google'),
                   ),
                   const SizedBox(height: 12),
                   Text(

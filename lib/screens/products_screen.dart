@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:login_rive_animation_26_3_tsw/models/product.dart';
 import 'package:login_rive_animation_26_3_tsw/screens/login_screen.dart';
-import 'package:login_rive_animation_26_3_tsw/screens/product_form_screen.dart';
-import 'package:login_rive_animation_26_3_tsw/screens/settings_screen.dart';
+import 'package:login_rive_animation_26_3_tsw/screens/product_actions.dart';
 import 'package:login_rive_animation_26_3_tsw/services/auth_service.dart';
-import 'package:login_rive_animation_26_3_tsw/services/product_api.dart';
-import 'package:login_rive_animation_26_3_tsw/theme/theme_controller.dart';
+import 'package:login_rive_animation_26_3_tsw/state/inventory_store.dart';
+import 'package:login_rive_animation_26_3_tsw/widgets/inventory_widgets.dart';
 
-// Catálogo de productos (CRUD contra la API de Spring Boot)
+// Formas de ordenar el inventario
+enum _SortBy {
+  name('Nombre (A-Z)', Icons.sort_by_alpha_rounded),
+  stockAsc('Menos stock primero', Icons.inventory_2_outlined),
+  priceAsc('Precio: menor a mayor', Icons.arrow_upward_rounded),
+  priceDesc('Precio: mayor a menor', Icons.arrow_downward_rounded);
+
+  const _SortBy(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+// Inventario: catálogo con buscador, filtros y CRUD contra Spring Boot
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
 
@@ -16,125 +27,43 @@ class ProductsScreen extends StatefulWidget {
 }
 
 class _ProductsScreenState extends State<ProductsScreen> {
-  List<Product> _products = [];
-  bool _loading = true;
-  bool _hasError = false;
-
   final _searchCtrl = TextEditingController();
   String _query = '';
   int? _selectedCategory; // null = todas
+  _SortBy _sortBy = _SortBy.name;
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  // GET /products
-  Future<void> _load() async {
-    setState(() {
-      _loading = _products.isEmpty;
-      _hasError = false;
-    });
-    try {
-      final products = await ProductApi.getAll();
-      if (!mounted) return;
-      setState(() {
-        _products = products;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _hasError = true;
-      });
-    }
-  }
-
-  // Categorías presentes en el catálogo: id -> nombre (ordenadas por nombre)
-  Map<int, String> get _categories {
-    final entries = {
-      for (final p in _products)
-        p.categoryId: p.categoryName ?? 'Categoría ${p.categoryId}',
-    }.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    return Map.fromEntries(entries);
-  }
-
-  List<Product> get _filtered {
+  List<Product> _filtered(List<Product> products) {
     final q = _query.trim().toLowerCase();
-    return _products.where((p) {
+    final list = products.where((p) {
       final matchesCategory =
           _selectedCategory == null || p.categoryId == _selectedCategory;
       final matchesQuery = q.isEmpty || p.name.toLowerCase().contains(q);
-      return matchesCategory && matchesQuery;
+      final matchesAlerts = !inventoryStore.alertsOnly || p.isLowStock;
+      return matchesCategory && matchesQuery && matchesAlerts;
     }).toList();
-  }
 
-  // POST (product == null) o PUT
-  Future<void> _openForm([Product? product]) async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            ProductFormScreen(product: product, categories: _categories),
-      ),
-    );
-    if (saved != true || !mounted) return;
-    _showMessage(product == null ? 'Producto creado' : 'Producto actualizado');
-    _load();
-  }
-
-  // DELETE /products/{id}
-  Future<void> _confirmDelete(Product product) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.delete_outline_rounded),
-        title: const Text('Eliminar producto'),
-        content: Text('¿Seguro que quieres eliminar "${product.name}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-              minimumSize: const Size(0, 44),
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await ProductApi.delete(product.productId!);
-      if (!mounted) return;
-      setState(
-        () => _products.removeWhere((p) => p.productId == product.productId),
-      );
-      _showMessage('Producto eliminado');
-    } catch (_) {
-      if (!mounted) return;
-      _showMessage('No se pudo eliminar el producto', isError: true);
+    switch (_sortBy) {
+      case _SortBy.name:
+        list.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      case _SortBy.stockAsc:
+        list.sort((a, b) => a.stock.compareTo(b.stock));
+      case _SortBy.priceAsc:
+        list.sort((a, b) => a.price.compareTo(b.price));
+      case _SortBy.priceDesc:
+        list.sort((a, b) => b.price.compareTo(a.price));
     }
+    return list;
   }
 
-  void _showMessage(String text, {bool isError = false}) {
-    final scheme = Theme.of(context).colorScheme;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          backgroundColor: isError ? scheme.error : null,
-        ),
-      );
+  void _clearFilters() {
+    _searchCtrl.clear();
+    setState(() {
+      _query = '';
+      _selectedCategory = null;
+    });
+    inventoryStore.setAlertsOnly(false);
   }
 
   Future<void> _onLogout() async {
@@ -149,63 +78,83 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Catálogo'),
-        actions: [
-          const ThemeToggleButton(),
-          IconButton(
-            tooltip: 'Configuración',
-            icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
+    return ListenableBuilder(
+      listenable: inventoryStore,
+      builder: (context, _) {
+        final store = inventoryStore;
+        final showFab = store.loadedOnce && !store.hasError;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Inventario'),
+            actions: [
+              PopupMenuButton<_SortBy>(
+                tooltip: 'Ordenar',
+                icon: const Icon(Icons.swap_vert_rounded),
+                initialValue: _sortBy,
+                onSelected: (v) => setState(() => _sortBy = v),
+                itemBuilder: (_) => [
+                  for (final s in _SortBy.values)
+                    PopupMenuItem(
+                      value: s,
+                      child: ListTile(
+                        leading: Icon(s.icon),
+                        title: Text(s.label),
+                        trailing: s == _sortBy
+                            ? const Icon(Icons.check_rounded)
+                            : null,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                ],
+              ),
+              IconButton(
+                tooltip: 'Cerrar sesión',
+                icon: const Icon(Icons.logout_rounded),
+                onPressed: _onLogout,
+              ),
+            ],
           ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: _onLogout,
-          ),
-        ],
-      ),
-      floatingActionButton: _hasError || _loading
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _openForm(),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Agregar'),
-            ),
-      body: _buildBody(),
+          floatingActionButton: showFab
+              ? FloatingActionButton.extended(
+                  onPressed: () => openProductForm(context),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Agregar'),
+                )
+              : null,
+          body: _buildBody(store),
+        );
+      },
     );
   }
 
-  Widget _buildBody() {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+  Widget _buildBody(InventoryStore store) {
+    if (!store.loadedOnce && store.loading) return const _GridSkeleton();
 
-    if (_hasError) {
-      return _MessageView(
+    if (store.hasError && store.products.isEmpty) {
+      return MessageView(
         icon: Icons.cloud_off_rounded,
         title: 'Servidor no disponible',
         message: 'Revisa que el backend esté encendido e inténtalo de nuevo.',
-        onRetry: _load,
+        onAction: store.load,
       );
     }
 
-    if (_products.isEmpty) {
-      return _MessageView(
+    if (store.products.isEmpty) {
+      return MessageView(
         icon: Icons.inventory_2_outlined,
         title: 'Aún no hay productos',
-        message: 'Toca "Agregar" para crear el primero.',
-        onRetry: _load,
+        message: 'Registra tu primer producto para empezar a controlar tu inventario.',
+        onAction: () => openProductForm(context),
+        actionLabel: 'Agregar producto',
+        actionIcon: Icons.add_rounded,
       );
     }
 
-    final categories = _categories;
-    final filtered = _filtered;
+    final categories = store.categories;
+    final filtered = _filtered(store.products);
     final scheme = Theme.of(context).colorScheme;
+    final hasFilters =
+        _query.isNotEmpty || _selectedCategory != null || store.alertsOnly;
 
     return Column(
       children: [
@@ -232,13 +181,27 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
           ),
         ),
-        // Chips de categoría
+        // Filtro de alertas + chips de categoría
         SizedBox(
           height: 52,
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilterChip(
+                  avatar: const Icon(Icons.warning_amber_rounded, size: 18),
+                  label: Text('Alertas (${store.alerts.length})'),
+                  selected: store.alertsOnly,
+                  showCheckmark: false,
+                  onSelected: store.setAlertsOnly,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: VerticalDivider(width: 1, indent: 6, endIndent: 6),
+              ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
@@ -261,31 +224,54 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ],
           ),
         ),
+        // Contador de resultados y orden actual
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              filtered.length == 1
-                  ? '1 producto'
-                  : '${filtered.length} productos',
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+          padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${filtered.length} de ${store.products.length} productos · ${_sortBy.label}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
+              if (hasFilters)
+                TextButton(
+                  onPressed: _clearFilters,
+                  child: const Text('Quitar filtros'),
+                ),
+            ],
           ),
         ),
+        if (store.loading) const LinearProgressIndicator(minHeight: 2),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: _load,
+            onRefresh: store.load,
             child: filtered.isEmpty
                 ? ListView(
-                    children: const [
-                      SizedBox(height: 80),
-                      Center(child: Text('Ningún producto coincide')),
+                    children: [
+                      const SizedBox(height: 64),
+                      Icon(
+                        Icons.search_off_rounded,
+                        size: 48,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 12),
+                      const Center(child: Text('Ningún producto coincide')),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: TextButton(
+                          onPressed: _clearFilters,
+                          child: const Text('Quitar filtros'),
+                        ),
+                      ),
                     ],
                   )
                 : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 240,
@@ -298,8 +284,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       final product = filtered[index];
                       return _ProductCard(
                         product: product,
-                        onEdit: () => _openForm(product),
-                        onDelete: () => _confirmDelete(product),
+                        onTap: () => showProductDetail(context, product),
+                        onEdit: () => openProductForm(context, product),
+                        onDelete: () => confirmDeleteProduct(context, product),
                       );
                     },
                   ),
@@ -319,11 +306,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
+    required this.onTap,
     required this.onEdit,
     required this.onDelete,
   });
 
   final Product product;
+  final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -331,117 +320,104 @@ class _ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final imageUrl = product.imageUrl ?? '';
-
-    final placeholder = Container(
-      color: scheme.primaryContainer,
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.image_not_supported_outlined,
-        size: 40,
-        color: scheme.onPrimaryContainer,
-      ),
-    );
 
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
       child: InkWell(
-        onTap: onEdit,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 130,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Imagen desde Supabase Storage
-                  imageUrl.isEmpty
-                      ? placeholder
-                      : Image.network(
-                          imageUrl,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) =>
-                              progress == null
-                              ? child
-                              : Container(
-                                  color: scheme.surfaceContainerHighest,
-                                  alignment: Alignment.center,
-                                  child: const CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                          errorBuilder: (_, _, _) => placeholder,
-                        ),
-                  if (product.isLowStock)
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      child: _Badge(
-                        icon: Icons.warning_amber_rounded,
-                        label: 'Poco stock',
-                        background: scheme.error,
-                        foreground: scheme.onError,
-                      ),
-                    ),
-                  Positioned(
-                    right: 4,
-                    top: 4,
-                    child: _CardMenu(onEdit: onEdit, onDelete: onDelete),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        onTap: onTap,
+        child: Opacity(
+          // Los productos inactivos se ven atenuados
+          opacity: product.active ? 1 : 0.55,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 130,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    // Imagen desde Supabase Storage
+                    ProductImage(url: product.imageUrl),
+                    if (product.isLowStock)
+                      Positioned(
+                        left: 8,
+                        top: 8,
+                        child: StockBadge(product: product),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    _Badge(
-                      icon: Icons.sell_outlined,
-                      label: product.categoryName ?? 'Sin categoría',
-                      background: scheme.secondaryContainer,
-                      foreground: scheme.onSecondaryContainer,
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            formatPrice(product.price),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
+                    if (!product.active)
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: Pill(
+                          icon: Icons.visibility_off_outlined,
+                          label: 'Inactivo',
+                          background: scheme.surface,
+                          foreground: scheme.onSurface,
                         ),
-                        Text(
-                          'Stock: ${product.stock}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: product.isLowStock
-                                ? scheme.error
-                                : scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                      ),
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: _CardMenu(onEdit: onEdit, onDelete: onDelete),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Pill(
+                        icon: Icons.sell_outlined,
+                        label: product.categoryName ?? 'Sin categoría',
+                        background: scheme.secondaryContainer,
+                        foreground: scheme.onSecondaryContainer,
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              formatPrice(product.price),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.inventory_2_outlined,
+                            size: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${product.stock}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -487,107 +463,23 @@ class _CardMenu extends StatelessWidget {
   }
 }
 
-class _Badge extends StatelessWidget {
-  const _Badge({
-    required this.icon,
-    required this.label,
-    required this.background,
-    required this.foreground,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color background;
-  final Color foreground;
+/// Tarjetas grises mientras se cargan los productos por primera vez
+class _GridSkeleton extends StatelessWidget {
+  const _GridSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(8),
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 240,
+        mainAxisExtent: 268,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: foreground),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: foreground,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MessageView extends StatelessWidget {
-  const _MessageView({
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.onRetry,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 48, color: scheme.onPrimaryContainer),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Reintentar'),
-            ),
-          ],
-        ),
-      ),
+      itemCount: 6,
+      itemBuilder: (_, _) => const SkeletonBox(),
     );
   }
 }

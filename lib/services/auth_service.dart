@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:login_rive_animation_26_3_tsw/firebase_options.dart';
+import 'package:login_rive_animation_26_3_tsw/state/sales_store.dart';
 
 // Inicio y cierre de sesión con Google + Firebase
 class AuthService {
@@ -43,6 +44,7 @@ class AuthService {
 
   // Cierra la sesión en Firebase y en Google (para volver a elegir cuenta)
   static Future<void> signOut() async {
+    cartStore.clear(); // la venta a medias no pasa a la siguiente sesión
     await FirebaseAuth.instance.signOut();
     try {
       await _initGoogle();

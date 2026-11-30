@@ -85,3 +85,23 @@ String formatPrice(double value) {
   }
   return '${value < 0 ? '-' : ''}\$$buffer.${parts[1]}';
 }
+
+// Minúsculas y sin acentos, para buscar "atun" y encontrar "Atún"
+String normalizeText(String value) {
+  const from = 'áàäâéèëêíìïîóòöôúùüûñ';
+  const to = 'aaaaeeeeiiiioooouuuun';
+  final buffer = StringBuffer();
+  for (final ch in value.toLowerCase().trim().split('')) {
+    final i = from.indexOf(ch);
+    buffer.write(i == -1 ? ch : to[i]);
+  }
+  return buffer.toString();
+}
+
+// true si el nombre contiene todas las palabras buscadas (en cualquier orden)
+bool matchesSearch(String name, String query) {
+  final words = normalizeText(query).split(RegExp(r'\s+'))
+    ..removeWhere((w) => w.isEmpty);
+  final target = normalizeText(name);
+  return words.every(target.contains);
+}

@@ -5,6 +5,7 @@ import 'package:login_rive_animation_26_3_tsw/screens/product_actions.dart';
 import 'package:login_rive_animation_26_3_tsw/services/auth_service.dart';
 import 'package:login_rive_animation_26_3_tsw/state/inventory_store.dart';
 import 'package:login_rive_animation_26_3_tsw/widgets/inventory_widgets.dart';
+import 'package:login_rive_animation_26_3_tsw/widgets/voice_search_sheet.dart';
 
 // Formas de ordenar el inventario
 enum _SortBy {
@@ -33,11 +34,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
   _SortBy _sortBy = _SortBy.name;
 
   List<Product> _filtered(List<Product> products) {
-    final q = _query.trim().toLowerCase();
     final list = products.where((p) {
       final matchesCategory =
           _selectedCategory == null || p.categoryId == _selectedCategory;
-      final matchesQuery = q.isEmpty || p.name.toLowerCase().contains(q);
+      final matchesQuery = matchesSearch(p.name, _query);
       final matchesAlerts = !inventoryStore.alertsOnly || p.isLowStock;
       return matchesCategory && matchesQuery && matchesAlerts;
     }).toList();
@@ -55,6 +55,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
         list.sort((a, b) => b.price.compareTo(a.price));
     }
     return list;
+  }
+
+  Future<void> _onVoiceSearch() async {
+    FocusScope.of(context).unfocus();
+    final text = await showVoiceSearch(context);
+    if (text == null || text.isEmpty || !mounted) return;
+    _searchCtrl.text = text;
+    setState(() => _query = text);
   }
 
   void _clearFilters() {
@@ -168,9 +176,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
             decoration: InputDecoration(
               hintText: 'Buscar por nombre',
               prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_query.isNotEmpty)
+                    IconButton(
                       tooltip: 'Limpiar',
                       icon: const Icon(Icons.close_rounded),
                       onPressed: () {
@@ -178,6 +188,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         setState(() => _query = '');
                       },
                     ),
+                  // Búsqueda por voz
+                  IconButton(
+                    tooltip: 'Buscar por voz',
+                    icon: const Icon(Icons.mic_rounded),
+                    color: Theme.of(context).colorScheme.primary,
+                    onPressed: _onVoiceSearch,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
             ),
           ),
         ),

@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Permiso necesario para consumir tanto Firebase como nuestra API de Spring Boot -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Micrófono para la búsqueda por voz (speech_to_text) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
     <!-- usesCleartextTraffic="true" permite peticiones HTTP locales (sin HTTPS) hacia Spring Boot -->
     <application
@@ -42,6 +44,10 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Necesario en Android 11+ para encontrar el reconocedor de voz -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

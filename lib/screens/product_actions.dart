@@ -4,6 +4,7 @@ import 'package:login_rive_animation_26_3_tsw/screens/product_form_screen.dart';
 import 'package:login_rive_animation_26_3_tsw/state/inventory_store.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/app_theme.dart';
 import 'package:login_rive_animation_26_3_tsw/widgets/inventory_widgets.dart';
+import 'package:login_rive_animation_26_3_tsw/widgets/success_animation.dart';
 
 // Acciones sobre productos que se usan desde el Resumen y desde el Inventario
 
@@ -31,11 +32,12 @@ Future<void> openProductForm(BuildContext context, [Product? product]) async {
     ),
   );
   if (saved != true || !context.mounted) return;
-  showAppMessage(
-    context,
-    product == null ? 'Producto creado' : 'Producto actualizado',
-  );
+  // Recargar en segundo plano mientras se ve la animación de éxito
   inventoryStore.load();
+  await showSuccessAnimation(
+    context,
+    product == null ? '¡Producto creado!' : '¡Cambios guardados!',
+  );
 }
 
 /// Pide confirmación y elimina (DELETE)
@@ -324,12 +326,16 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     key: const ValueKey('saved'),
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: AppTheme.success(context),
+                      // Animación Lottie pequeña al guardar el stock
+                      const SuccessCheck(size: 44),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Stock actualizado',
+                        style: TextStyle(
+                          color: AppTheme.success(context),
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      const Text('Stock actualizado'),
                     ],
                   )
                 : const SizedBox.shrink(key: ValueKey('none')),

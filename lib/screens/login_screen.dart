@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:login_rive_animation_26_3_tsw/screens/products_screen.dart';
+import 'package:login_rive_animation_26_3_tsw/screens/home_shell.dart';
 import 'package:login_rive_animation_26_3_tsw/screens/signup_screen.dart';
 import 'package:login_rive_animation_26_3_tsw/services/auth_service.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/app_theme.dart';
@@ -99,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const ProductsScreen()),
+        MaterialPageRoute(builder: (_) => const HomeShell()),
       );
     } catch (_) {
       // Cualquier fallo (credenciales, usuario inexistente, red) usa el mismo mensaje
@@ -132,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const ProductsScreen()),
+        MaterialPageRoute(builder: (_) => const HomeShell()),
       );
     } catch (_) {
       if (!mounted) return;

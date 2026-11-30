@@ -25,6 +25,23 @@ class Product {
 
   bool get isLowStock => stock < lowStockLimit;
 
+  bool get isOutOfStock => stock <= 0;
+
+  // Dinero invertido en este producto (precio x unidades)
+  double get inventoryValue => price * stock;
+
+  // Copia del producto cambiando solo algunos campos (ej. ajustar stock)
+  Product copyWith({int? stock, bool? active}) => Product(
+    productId: productId,
+    name: name,
+    categoryId: categoryId,
+    categoryName: categoryName,
+    price: price,
+    stock: stock ?? this.stock,
+    active: active ?? this.active,
+    imageUrl: imageUrl,
+  );
+
   factory Product.fromJson(Map<String, dynamic> json) {
     // La categoría viene anidada: { "category": { "category": "Frutas" } }
     final category = json['category'];

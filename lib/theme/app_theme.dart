@@ -103,6 +103,12 @@ class AppTheme {
     );
   }
 
+  /// Naranja para el aviso "Poco stock" (funciona en claro y oscuro).
+  static Color warning(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFFFB74D)
+      : const Color(0xFFE65100);
+
   /// Verde suave para mensajes de éxito (funciona en claro y oscuro).
   static Color success(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark

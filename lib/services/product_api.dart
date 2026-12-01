@@ -2,16 +2,15 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:login_rive_animation_26_3_tsw/models/product.dart';
+import 'package:login_rive_animation_26_3_tsw/services/server_config.dart';
 
 // Cliente de la API de Spring Boot: CRUD completo de /products
 class ProductApi {
-  // URL base de la API de Spring Boot (puerto 8090)
-  // - Web / iOS Simulator / macOS: localhost apunta directo a la computadora
-  // - Android (celular por USB o emulador): ejecutar antes en la laptop
+  // URL base de la API de Spring Boot (puerto 8090), editable en Ajustes.
+  // - Con cable USB: http://localhost:8090, ejecutando antes en la laptop
   //     adb reverse tcp:8090 tcp:8090
-  //   para que localhost:8090 del dispositivo se redirija a la laptop.
-  //   Hay que repetirlo si se desconecta el cable o se reinicia adb.
-  static const String baseUrl = 'http://localhost:8090';
+  // - Sin cable: http://<IP de Tailscale de la laptop>:8090
+  static String get baseUrl => ServerConfig.url.value;
 
   static const _timeout = Duration(seconds: 10);
   static const _jsonHeaders = {'Content-Type': 'application/json'};

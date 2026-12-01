@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'firebase_options.dart';
 
 import 'package:login_rive_animation_26_3_tsw/screens/login_screen.dart';
+import 'package:login_rive_animation_26_3_tsw/services/server_config.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/app_theme.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/theme_controller.dart';
 
@@ -18,6 +19,9 @@ Future<void> main() async {
   // En las demás plataformas usamos las credenciales de firebase_options.dart.
   final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   await Firebase.initializeApp(options: isAndroid ? null : firebaseOptions);
+
+  // Dirección del backend guardada en el teléfono (Ajustes → Servidor)
+  await ServerConfig.load();
 
   runApp(const MainApp());
 }

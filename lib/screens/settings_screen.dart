@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/app_theme.dart';
 import 'package:login_rive_animation_26_3_tsw/screens/login_screen.dart';
 import 'package:login_rive_animation_26_3_tsw/services/auth_service.dart';
+import 'package:login_rive_animation_26_3_tsw/services/server_config.dart';
+import 'package:login_rive_animation_26_3_tsw/state/inventory_store.dart';
+import 'package:login_rive_animation_26_3_tsw/state/sales_store.dart';
 import 'package:login_rive_animation_26_3_tsw/theme/theme_controller.dart';
 
 // Pantalla de Configuración con el gafete del usuario autenticado
@@ -237,6 +240,23 @@ class SettingsScreen extends StatelessWidget {
                 },
               ),
             ),
+            const SizedBox(height: 12),
+            // Dirección del backend (cable USB o Tailscale)
+            Card(
+              child: ValueListenableBuilder<String>(
+                valueListenable: ServerConfig.url,
+                builder: (context, url, _) => ListTile(
+                  leading: const Icon(Icons.dns_rounded),
+                  title: const Text('Servidor'),
+                  subtitle: Text(url),
+                  trailing: const Icon(Icons.edit_rounded),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const _ServerDialog(),
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 24),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
@@ -287,5 +307,150 @@ class _InfoTile extends StatelessWidget {
             )
           : null,
     );
+  }
+}
+
+// Diálogo para cambiar la dirección del backend y probar la conexión
+class _ServerDialog extends StatefulWidget {
+  const _ServerDialog();
+
+  @override
+  State<_ServerDialog> createState() => _ServerDialogState();
+}
+
+enum _TestState { idle, testing, ok, failed }
+
+class _ServerDialogState extends State<_ServerDialog> {
+  late final _ctrl = TextEditingController(text: ServerConfig.url.value);
+  _TestState _test = _TestState.idle;
+  String? _error;
+
+  Future<void> _probar() async {
+    if (!_validate()) return;
+    setState(() => _test = _TestState.testing);
+    final ok = await ServerConfig.test(_ctrl.text);
+    if (!mounted) return;
+    setState(() => _test = ok ? _TestState.ok : _TestState.failed);
+  }
+
+  bool _validate() {
+    final valid = ServerConfig.isValid(_ctrl.text);
+    setState(() => _error = valid ? null : 'Dirección inválida');
+    return valid;
+  }
+
+  Future<void> _guardar() async {
+    if (!_validate()) return;
+    await ServerConfig.save(_ctrl.text);
+    // Recargar datos con la nueva dirección
+    inventoryStore.load();
+    salesStore.load();
+    if (!mounted) return;
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Servidor: ${ServerConfig.url.value}')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    final (IconData? icon, Color? color, String? text) = switch (_test) {
+      _TestState.ok => (
+        Icons.check_circle_rounded,
+        AppTheme.success(context),
+        'Conectado',
+      ),
+      _TestState.failed => (
+        Icons.error_rounded,
+        scheme.error,
+        'No responde. Revisa que el backend y Tailscale estén encendidos.',
+      ),
+      _ => (null, null, null),
+    };
+
+    return AlertDialog(
+      title: const Text('Servidor'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Con cable usa localhost. Sin cable, escribe la IP de Tailscale '
+            'de la laptop (100.x.x.x).',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _ctrl,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: 'Dirección',
+              hintText: '100.x.x.x:8090',
+              errorText: _error,
+              prefixIcon: const Icon(Icons.dns_rounded),
+            ),
+            onChanged: (_) => setState(() => _test = _TestState.idle),
+            onSubmitted: (_) => _probar(),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.usb_rounded, size: 18),
+                label: const Text('Cable USB'),
+                onPressed: () => setState(() {
+                  _ctrl.text = ServerConfig.defaultUrl;
+                  _test = _TestState.idle;
+                }),
+              ),
+              ActionChip(
+                avatar: _test == _TestState.testing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.wifi_tethering_rounded, size: 18),
+                label: const Text('Probar'),
+                onPressed: _test == _TestState.testing ? null : _probar,
+              ),
+            ],
+          ),
+          if (text != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Icon(icon, color: color, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(text, style: TextStyle(color: color)),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
   }
 }

@@ -70,5 +70,9 @@
 	<string>Usamos el micrófono para buscar productos por voz.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Usamos el reconocimiento de voz para buscar productos en tu inventario.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Se usa la cámara para tomar la foto de los productos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Se usa la galería para elegir la foto de los productos.</string>
 </dict>
 </plist>

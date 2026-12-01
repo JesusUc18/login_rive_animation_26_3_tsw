@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:login_rive_animation_26_3_tsw/models/product.dart';
 import 'package:login_rive_animation_26_3_tsw/services/product_api.dart';
+import 'package:login_rive_animation_26_3_tsw/services/storage_api.dart';
 
 // Formulario para crear (POST) o editar (PUT) un producto.
 // Regresa `true` con Navigator.pop si se guardó.
@@ -36,6 +38,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late bool _active = widget.product?.active ?? true;
   bool _saving = false;
 
+  // Foto elegida en el teléfono mientras se sube a Supabase
+  Uint8List? _localImage;
+  bool _uploading = false;
+
   bool get _isEditing => widget.product != null;
 
   // true en cuanto el usuario cambia algo (para avisar antes de salir)
@@ -60,6 +66,64 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final current = int.tryParse(_stockCtrl.text.trim()) ?? 0;
     final next = (current + delta).clamp(0, 999999);
     _stockCtrl.text = '$next';
+  }
+
+  // Toma una foto o la elige de la galería y la sube a Supabase Storage.
+  // Al terminar, la URL pública queda en el campo de imagen.
+  Future<void> _pickImage(ImageSource source) async {
+    final XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 80,
+      );
+    } on PlatformException {
+      _showError(
+        source == ImageSource.camera
+            ? 'No se pudo abrir la cámara. Revisa los permisos de la app.'
+            : 'No se pudo abrir la galería. Revisa los permisos de la app.',
+      );
+      return;
+    }
+    if (file == null) return; // el usuario canceló
+
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _localImage = bytes;
+      _uploading = true;
+    });
+
+    try {
+      final url = await StorageApi.uploadProductImage(bytes, file.name);
+      if (!mounted) return;
+      _imageCtrl.text = url;
+      setState(() => _uploading = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Imagen subida')));
+    } on StorageException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploading = false;
+        _localImage = null;
+      });
+      _showError(e.message);
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
   }
 
   Future<bool> _confirmDiscard() async {
@@ -169,7 +233,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               12 + MediaQuery.viewInsetsOf(context).bottom,
             ),
             child: FilledButton.icon(
-              onPressed: _saving ? null : _save,
+              onPressed: (_saving || _uploading) ? null : _save,
               icon: _saving
                   ? const SizedBox(
                       height: 20,
@@ -193,23 +257,75 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   child: Container(
                     height: 160,
                     color: scheme.surfaceContainerHighest,
-                    child: imageUrl.isEmpty
-                        ? Icon(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (_localImage != null && _uploading)
+                          Image.memory(_localImage!, fit: BoxFit.cover)
+                        else if (imageUrl.isEmpty)
+                          Icon(
                             Icons.image_outlined,
                             size: 48,
                             color: scheme.onSurfaceVariant,
                           )
-                        : Image.network(
+                        else
+                          Image.network(
                             imageUrl,
                             fit: BoxFit.cover,
-                            width: double.infinity,
                             errorBuilder: (_, _, _) => Icon(
                               Icons.image_not_supported_outlined,
                               size: 48,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
+                        // Velo con indicador mientras se sube
+                        if (_uploading)
+                          Container(
+                            color: Colors.black45,
+                            alignment: Alignment.center,
+                            child: const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(color: Colors.white),
+                                SizedBox(height: 10),
+                                Text(
+                                  'Subiendo imagen…',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
+                ),
+                const SizedBox(height: 10),
+                // Subir imagen a Supabase desde el teléfono
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _uploading
+                            ? null
+                            : () => _pickImage(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: const Text('Cámara'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _uploading
+                            ? null
+                            : () => _pickImage(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Galería'),
+                      ),
+                    ),
+                  ],
                 ),
                 _section('Información'),
                 TextFormField(
@@ -334,6 +450,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
                     labelText: 'URL de la imagen (Supabase)',
+                    helperText: 'Se llena sola al subir una foto',
                     prefixIcon: Icon(Icons.link_rounded),
                   ),
                   validator: (v) {

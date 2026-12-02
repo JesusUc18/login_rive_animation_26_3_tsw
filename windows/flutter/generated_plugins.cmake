@@ -3,9 +3,11 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  facebook_auth_desktop
   file_selector_windows
   firebase_auth
   firebase_core
+  flutter_secure_storage_windows
   rive_common
   speech_to_text_windows
 )

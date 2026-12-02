@@ -52,9 +52,11 @@ class SettingsScreen extends StatelessWidget {
     final email = user?.email ?? 'Sin correo';
     final name = user?.displayName;
     final photoUrl = user?.photoURL;
-    final provider =
-        user?.providerData.any((p) => p.providerId == 'google.com') == true
+    final providerIds = user?.providerData.map((p) => p.providerId) ?? [];
+    final provider = providerIds.contains('google.com')
         ? 'Google'
+        : providerIds.contains('facebook.com')
+        ? 'Facebook'
         : 'Correo y contraseña';
 
     return Scaffold(

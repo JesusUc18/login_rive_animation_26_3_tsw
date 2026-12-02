@@ -109,7 +109,17 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _onGoogleLogin() async {
+  Future<void> _onGoogleLogin() =>
+      _socialLogin(AuthService.signInWithGoogle, 'Google');
+
+  Future<void> _onFacebookLogin() =>
+      _socialLogin(AuthService.signInWithFacebook, 'Facebook');
+
+  // Flujo común para Google y Facebook: null = el usuario canceló
+  Future<void> _socialLogin(
+    Future<UserCredential?> Function() signIn,
+    String providerName,
+  ) async {
     if (_isLoading) return;
     FocusScope.of(context).unfocus();
     _typingDebounce?.cancel();
@@ -118,9 +128,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final credential = await AuthService.signInWithGoogle();
+      final credential = await signIn();
       if (!mounted) return;
-      // El usuario cerró el selector de cuentas
       if (credential == null) {
         setState(() => _isLoading = false);
         return;
@@ -134,17 +143,21 @@ class _LoginScreenState extends State<LoginScreen> {
         context,
         MaterialPageRoute(builder: (_) => const HomeShell()),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
       _trigFail?.fire();
+      // El mismo correo ya está registrado con otro método (p. ej. Google)
+      final message =
+          e is FirebaseAuthException &&
+              e.code == 'account-exists-with-different-credential'
+          ? 'Ese correo ya está registrado con otro método de inicio de sesión.'
+          : 'No se pudo iniciar sesión con $providerName. Inténtalo de nuevo.';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: const Text(
-              'No se pudo iniciar sesión con Google. Inténtalo de nuevo.',
-            ),
+            content: Text(message),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -373,6 +386,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     label: const Text('Continuar con Google'),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: _isLoading ? null : _onFacebookLogin,
+                    icon: const Icon(
+                      Icons.facebook,
+                      color: Color(0xFF1877F2),
+                      size: 24,
+                    ),
+                    label: const Text('Continuar con Facebook'),
                   ),
                   const SizedBox(height: 12),
                   Text(

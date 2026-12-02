@@ -1,9 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:login_rive_animation_26_3_tsw/firebase_options.dart';
 import 'package:login_rive_animation_26_3_tsw/state/sales_store.dart';
 
-// Inicio y cierre de sesión con Google + Firebase
+// Inicio y cierre de sesión con Google / Facebook + Firebase
 class AuthService {
   static bool _googleReady = false;
 
@@ -33,6 +34,24 @@ class AuthService {
     }
   }
 
+  // Devuelve null si el usuario canceló el inicio de sesión de Facebook
+  static Future<UserCredential?> signInWithFacebook() async {
+    final result = await FacebookAuth.instance.login(
+      permissions: const ['email', 'public_profile'],
+    );
+    switch (result.status) {
+      case LoginStatus.success:
+        final credential = FacebookAuthProvider.credential(
+          result.accessToken!.tokenString,
+        );
+        return await FirebaseAuth.instance.signInWithCredential(credential);
+      case LoginStatus.cancelled:
+        return null;
+      default:
+        throw Exception(result.message ?? 'Error al iniciar sesión con Facebook');
+    }
+  }
+
   // Usuario con sesión iniciada (null si no hay sesión o Firebase no está listo)
   static User? get currentUser {
     try {
@@ -42,7 +61,7 @@ class AuthService {
     }
   }
 
-  // Cierra la sesión en Firebase y en Google (para volver a elegir cuenta)
+  // Cierra la sesión en Firebase, Google y Facebook (para volver a elegir cuenta)
   static Future<void> signOut() async {
     cartStore.clear(); // la venta a medias no pasa a la siguiente sesión
     await FirebaseAuth.instance.signOut();
@@ -51,6 +70,11 @@ class AuthService {
       await GoogleSignIn.instance.signOut();
     } catch (_) {
       // Si Google no está configurado no hay sesión de Google que cerrar
+    }
+    try {
+      await FacebookAuth.instance.logOut();
+    } catch (_) {
+      // Igual que con Google: sin Facebook configurado no hay nada que cerrar
     }
   }
 }
